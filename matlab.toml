@@ -17,8 +17,8 @@ Test = [
 
 [[package]]
 name = "Commodity_Volatility_Modelling"
-version = "1.0.9"
-id = "ac4d9cc0-824e-445d-8937-fe0dc6dd430f"
+version = "1.1.0"
+id = "d46d6357-aeb8-4e6d-93cb-6a733fb25587"
 display-name = "Commodity Volatility Modelling"
 description = "This toolbox contains a collection of examples for analyzing, modelling, and forecasting the volatility associated with a collection of soft commodities."
 summary = "Analyze, model, and forecast the volatility associated with a collection of soft commodities"

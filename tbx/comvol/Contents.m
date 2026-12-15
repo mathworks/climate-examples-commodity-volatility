@@ -1,5 +1,5 @@
 % Commodity Volatility Modelling
-% Version 1.0.9 (R2026b) 15-Dec-2026
+% Version 1.1.0 (R2026b) 15-Dec-2026
 %
 % * S01_DataProcessing: Imports and processes the data for subsequent
 %   modelling
