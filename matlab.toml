@@ -1,0 +1,48 @@
+name = "Commodity Volatility Modelling"
+
+[folders]
+path = [
+    "tbx",
+    "tbx/comvol",
+    "tests",
+]
+test = [
+    "tests",
+]
+
+[project.labels.Classification]
+Test = [
+    "tests/*.m",
+]
+
+[[package]]
+name = "Commodity_Volatility_Modelling"
+version = "1.0.9"
+id = "ac4d9cc0-824e-445d-8937-fe0dc6dd430f"
+display-name = "Commodity Volatility Modelling"
+description = "This toolbox contains a collection of examples for analyzing, modelling, and forecasting the volatility associated with a collection of soft commodities."
+summary = "Analyze, model, and forecast the volatility associated with a collection of soft commodities"
+preview-image-file = "./readme/Tea.png"
+output-file-name = "Commodity_Volatility_Modelling.mltbx"
+output-folder = "./releases"
+use-license-bsd = true
+release-compatibility = ">=25.1.*"
+supported-platforms = [
+    "windows",
+    "linux",
+    "macos",
+    "matlabonline",
+]
+product-dependencies = [
+    "MATLAB",
+    "Statistics and Machine Learning Toolbox",
+    "Econometrics Toolbox",
+    "Datafeed Toolbox",
+    "Optimization Toolbox",
+    "Financial Toolbox",
+]
+package-root = "./tbx"
+provider.name = "Ken Deeley, Phoebe Piercy"
+provider.email = "kdeeley@mathworks.com"
+provider.organization = "MathWorks"
+provider.url = "https://github.com/mathworks/climate-examples-commodity-volatility"

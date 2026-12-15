@@ -1,0 +1,26 @@
+# Release notes
+
+## Version 1.0.9
+
+* Migrated project and toolbox packaging to `matlab.toml`
+* Changed the toolbox short name to `comvol`
+* Updated CI coverage and release packaging conventions
+* Updated parameterized example tests to verify warning-free execution
+* Included the FRED inflation data required by the examples
+
+## Version 1.0.8
+
+* Added support for `code font` in release notes
+
+## Version 1.0.7
+
+* Extracted release notes using MATLAB code
+
+## Version 1.0.6
+
+* Updated README with badge
+
+## Version 1.0.5
+
+* Updated to plain-text Live Scripts
+* Exported scripts to PDF for viewing on GitHub

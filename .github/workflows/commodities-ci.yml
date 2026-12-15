@@ -10,47 +10,85 @@ on:
   workflow_dispatch:
 
 jobs:
-  
+
   run-tests:
     strategy:
       matrix:
-        platform: [windows-latest]
-        matlab-version: [R2026a]
-    runs-on: ${{ matrix.platform }}    
+        platform: [ubuntu-latest, windows-latest]
+        matlab-version:
+          [R2025a, R2025b, R2026a, R2026b, latest-including-prerelease]
+    runs-on: ${{ matrix.platform }}
     continue-on-error: false
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Start a display server for jobs running on Linux
         if: ${{ matrix.platform == 'ubuntu-latest' }}
         run: |
           sudo apt-get install -y xvfb
           Xvfb :99 &
-          echo "DISPLAY=:99" >> $GITHUB_ENV      
+          echo "DISPLAY=:99" >> $GITHUB_ENV
 
       - name: Set up MATLAB on the runner
         uses: matlab-actions/setup-matlab@v3
         with:
-          products: >            
+          products: >
             MATLAB
             Statistics_and_Machine_Learning_Toolbox
             Econometrics_Toolbox
             Datafeed_Toolbox
             Optimization_Toolbox
             Financial_Toolbox
+            MATLAB_Test
           release: ${{ matrix.matlab-version }}
 
       - name: Run the toolbox tests
-        uses: matlab-actions/run-tests@v3
+        uses: matlab-actions/run-command@v3
+        with:
+          command: |
+            if isMATLABReleaseOlderThan( "R2026b" )
+                prj = matlab.project.createProject( ...
+                    "Folder", pwd, ...
+                    "Name", "Commodity Volatility Modelling" );
+                prj.addFolderIncludingChildFiles( "tbx" );
+                prj.addFolderIncludingChildFiles( "tests" );
+                prj.addPath( ["tbx", "tbx/comvol", "tests"] );
+                prj.close();
+                matlab.project.convertDefinitionFiles( pwd, ...
+                    matlab.project.DefinitionFiles.SingleFile );
+                projectFile = dir( "*.prj" );
+                openProject( projectFile(1).name );
+            else
+                openProject( "matlab.toml" );
+                buildtool check
+            end
+            mkdir( ".buildtool" );
+            suite = testsuite( "tests" );
+            runner = matlab.unittest.TestRunner.withTextOutput();
+            import matlab.unittest.plugins.XMLPlugin
+            import matlab.unittest.plugins.CodeCoveragePlugin
+            import matlab.unittest.plugins.codecoverage.CoberturaFormat
+            runner.addPlugin( XMLPlugin.producingJUnitFormat( ...
+                ".buildtool/test-results.xml" ) );
+            runner.addPlugin( CodeCoveragePlugin.forFolder( ...
+                "tbx/comvol", "Producing", ...
+                CoberturaFormat( ".buildtool/coverage.xml" ) ) );
+            results = runner.run( suite );
+            assert( ~any( [results.Failed] ), ...
+                "commodities:ci:TestFailed", ...
+                "At least one toolbox test failed." );
 
   package-and-release-toolbox:
+    needs: run-tests
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    
+    permissions:
+      contents: write
+
     steps:
     - name: Check out the repository
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
 
     - name: Extract version from tag
       shell: bash
@@ -61,6 +99,7 @@ jobs:
     - name: Set up MATLAB on the runner
       uses: matlab-actions/setup-matlab@v3
       with:
+        release: R2026b
         products: >
             MATLAB
             Statistics_and_Machine_Learning_Toolbox
@@ -68,34 +107,37 @@ jobs:
             Datafeed_Toolbox
             Optimization_Toolbox
             Financial_Toolbox
+            MATLAB_Test
 
     - name: Package toolbox
       uses: matlab-actions/run-command@v3
       with:
         command: |
-            logLines = readlines( "tbx/commodities/Changelog.md" );
-            startIdx = find( logLines == "## Version " + getenv( "TOOLBOX_VERSION" ) );            
-            allVersionLines = find( startsWith( logLines, "##" ) );
-            endIdx = allVersionLines(find( allVersionLines > startIdx, 1 )) - 1;
-            releaseNotes = join( logLines(startIdx:endIdx), newline() );
-            tempFile = "ReleaseNotes.txt";
-            writelines( releaseNotes, tempFile )
-            delimiter = "EOF_" + matlab.lang.internal.uuid();
-            systemCommand = sprintf( [ ...
-                'echo "RELEASE_NOTES<<%s" >> $GITHUB_ENV && ', ...
-                'cat "%s" >> $GITHUB_ENV && ', ...
-                'echo "%s" >> $GITHUB_ENV' ], ...
-                delimiter, tempFile, delimiter );
-            system( systemCommand );
-            delete( tempFile )
-            buildtool package -skip test -skip check
+            openProject( "matlab.toml" );
+            logLines = readlines( "tbx/comvol/Changelog.md" );
+            heading = "## Version " + getenv( "TOOLBOX_VERSION" );
+            startIdx = find( logLines == heading );
+            assert( isscalar( startIdx ), ...
+                "commodities:ci:ReleaseNotesMissing", ...
+                "Expected exactly one changelog heading for %s.", ...
+                heading );
+            allVersionLines = find( startsWith( logLines, "## Version " ) );
+            nextIdx = allVersionLines(allVersionLines > startIdx);
+            endIdx = numel( logLines );
+            if ~isempty( nextIdx )
+                endIdx = nextIdx(1) - 1;
+            end
+            mkdir( ".buildtool" );
+            writelines( logLines(startIdx:endIdx), ...
+                ".buildtool/release-notes.md" );
+            buildtool package -skip test
 
     - name: Release toolbox
       uses: softprops/action-gh-release@v3
       with:
         name: Commodity Volatility Modelling ${{ env.TOOLBOX_VERSION }}
         tag_name: v${{ env.TOOLBOX_VERSION }}
-        body: ${{ env.RELEASE_NOTES }}
+        body_path: .buildtool/release-notes.md
         draft: false
         make_latest: true
         files: releases/Commodity_Volatility_Modelling.mltbx
