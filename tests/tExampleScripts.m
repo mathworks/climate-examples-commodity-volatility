@@ -7,18 +7,6 @@ classdef tExampleScripts < matlab.unittest.TestCase
             "S03_NonParametricVolatility", "S04_ModelBasedVolatility"}
     end % properties ( TestParameter )
 
-    methods ( TestClassSetup )
-
-        function filterTestOnCI( testCase )
-
-            ci = getenv( "GITHUB_ACTIONS" ) == "true";
-            testCase.assumeFalse( ci, ...
-                "This test only runs locally, not in CI systems." )
-
-        end % filterTestOnCI
-
-    end % methods ( TestClassSetup )
-
     methods ( TestMethodSetup )
 
         function setupScriptWorkspace( testCase )
@@ -26,6 +14,9 @@ classdef tExampleScripts < matlab.unittest.TestCase
             fixture = matlab.unittest.fixtures.WorkingFolderFixture();
             testCase.applyFixture( fixture );
             figures = findall( groot, "Type", "figure" );
+            if isempty( figures )
+                figures = matlab.ui.Figure.empty( 0, 1 );
+            end % if
             testCase.addTeardown( @() deleteTestFigures( figures ) );
             randomState = rng();
             testCase.addTeardown( @() rng( randomState ) );

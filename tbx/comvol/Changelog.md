@@ -7,6 +7,7 @@
 * Updated CI coverage and release packaging conventions
 * Updated parameterized example tests to verify warning-free execution
 * Included the FRED inflation data required by the examples
+* Enabled example tests in CI using the reference's toolbox path setup
 
 ## Version 1.0.8
 

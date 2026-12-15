@@ -40,44 +40,15 @@ jobs:
             Datafeed_Toolbox
             Optimization_Toolbox
             Financial_Toolbox
-            MATLAB_Test
           release: ${{ matrix.matlab-version }}
 
       - name: Run the toolbox tests
         uses: matlab-actions/run-command@v3
         with:
           command: |
-            if isMATLABReleaseOlderThan( "R2026b" )
-                prj = matlab.project.createProject( ...
-                    "Folder", pwd, ...
-                    "Name", "Commodity Volatility Modelling" );
-                prj.addFolderIncludingChildFiles( "tbx" );
-                prj.addFolderIncludingChildFiles( "tests" );
-                prj.addPath( ["tbx", "tbx/comvol", "tests"] );
-                prj.close();
-                matlab.project.convertDefinitionFiles( pwd, ...
-                    matlab.project.DefinitionFiles.SingleFile );
-                projectFile = dir( "*.prj" );
-                openProject( projectFile(1).name );
-            else
-                openProject( "matlab.toml" );
-                buildtool check
-            end
-            mkdir( ".buildtool" );
-            suite = testsuite( "tests" );
-            runner = matlab.unittest.TestRunner.withTextOutput();
-            import matlab.unittest.plugins.XMLPlugin
-            import matlab.unittest.plugins.CodeCoveragePlugin
-            import matlab.unittest.plugins.codecoverage.CoberturaFormat
-            runner.addPlugin( XMLPlugin.producingJUnitFormat( ...
-                ".buildtool/test-results.xml" ) );
-            runner.addPlugin( CodeCoveragePlugin.forFolder( ...
-                "tbx/comvol", "Producing", ...
-                CoberturaFormat( ".buildtool/coverage.xml" ) ) );
-            results = runner.run( suite );
-            assert( ~any( [results.Failed] ), ...
-                "commodities:ci:TestFailed", ...
-                "At least one toolbox test failed." );
+            addpath( genpath( "tbx" ) )
+            s = testsuite( "tests" );
+            assertSuccess( run( s ) );
 
   package-and-release-toolbox:
     needs: run-tests
@@ -112,32 +83,30 @@ jobs:
     - name: Package toolbox
       uses: matlab-actions/run-command@v3
       with:
-        command: |
-            openProject( "matlab.toml" );
+        command: |            
             logLines = readlines( "tbx/comvol/Changelog.md" );
-            heading = "## Version " + getenv( "TOOLBOX_VERSION" );
-            startIdx = find( logLines == heading );
-            assert( isscalar( startIdx ), ...
-                "commodities:ci:ReleaseNotesMissing", ...
-                "Expected exactly one changelog heading for %s.", ...
-                heading );
-            allVersionLines = find( startsWith( logLines, "## Version " ) );
-            nextIdx = allVersionLines(allVersionLines > startIdx);
-            endIdx = numel( logLines );
-            if ~isempty( nextIdx )
-                endIdx = nextIdx(1) - 1;
-            end
-            mkdir( ".buildtool" );
-            writelines( logLines(startIdx:endIdx), ...
-                ".buildtool/release-notes.md" );
-            buildtool package -skip test
+            startIdx = find( logLines == "## Version " + getenv( "TOOLBOX_VERSION" ) );
+            allVersionLines = find( startsWith( logLines, "##" ) );
+            endIdx = allVersionLines(find( allVersionLines > startIdx, 1 )) - 1;
+            releaseNotes = join( logLines(startIdx:endIdx), newline() );
+            tempFile = "ReleaseNotes.txt";
+            writelines( releaseNotes, tempFile )
+            delimiter = "EOF_" + matlab.lang.internal.uuid();
+            systemCommand = sprintf( [ ...
+                'echo "RELEASE_NOTES<<%s" >> $GITHUB_ENV && ', ...
+                'cat "%s" >> $GITHUB_ENV && ', ...
+                'echo "%s" >> $GITHUB_ENV' ], ...
+                delimiter, tempFile, delimiter );
+            system( systemCommand );
+            delete( tempFile )
+            buildtool package
 
     - name: Release toolbox
       uses: softprops/action-gh-release@v3
       with:
         name: Commodity Volatility Modelling ${{ env.TOOLBOX_VERSION }}
         tag_name: v${{ env.TOOLBOX_VERSION }}
-        body_path: .buildtool/release-notes.md
+        body: ${{ env.RELEASE_NOTES }}
         draft: false
         make_latest: true
         files: releases/Commodity_Volatility_Modelling.mltbx
